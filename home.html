@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Finite Grids — 2⁶⁴ States</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2' width='5' height='5' rx='1' fill='%23F5F5F5'/%3E%3Crect x='9.5' y='2' width='5' height='5' rx='1' fill='%23333333'/%3E%3Crect x='17' y='2' width='5' height='5' rx='1' fill='%23F5F5F5'/%3E%3Crect x='2' y='9.5' width='5' height='5' rx='1' fill='%23333333'/%3E%3Crect x='9.5' y='9.5' width='5' height='5' rx='1' fill='%23F5F5F5'/%3E%3Crect x='17' y='9.5' width='5' height='5' rx='1' fill='%23333333'/%3E%3Crect x='2' y='17' width='5' height='5' rx='1' fill='%23F5F5F5'/%3E%3Crect x='9.5' y='17' width='5' height='5' rx='1' fill='%23333333'/%3E%3Crect x='17' y='17' width='5' height='5' rx='1' fill='%23F5F5F5'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@300;400;500;600&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Geist', 'system-ui', 'sans-serif'],
+            mono: ['Geist Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            obsidian: '#070707',
+            surface: '#0D0D0D',
+            cellOff: '#161616',
+            cellOn: '#F5F5F5',
+            hairline: '#222222',
+            muted: '#737373',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    html, body {
+      background-color: #070707;
+      color: #F5F5F5;
+      font-family: 'Geist', system-ui, sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .reveal-mask {
+      overflow: hidden;
+      display: block;
+    }
+    .grid-board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 4px;
+      padding: 8px;
+      background: #0B0B0B;
+      border: 1px solid #222222;
+      border-radius: 14px;
+    }
+    @media (min-width: 640px) {
+      .grid-board {
+        gap: 6px;
+        padding: 12px;
+        border-radius: 16px;
+      }
+    }
+    .grid-cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 4px;
+      background-color: #161616;
+      will-change: transform, opacity, background-color;
+      transition: background-color 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @media (min-width: 640px) {
+      .grid-cell {
+        border-radius: 5px;
+      }
+    }
+    .grid-cell.is-on {
+      background-color: #F5F5F5;
+      box-shadow: 0 0 12px rgba(245, 245, 245, 0.12);
+    }
+    .hero-cell {
+      cursor: pointer;
+    }
+    .hairline-btn {
+      border: 1px solid #222222;
+      background: #0B0B0B;
+      color: #F5F5F5;
+      border-radius: 9999px;
+      will-change: transform;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+    .hairline-btn:hover {
+      border-color: #525252;
+      background: #141414;
+    }
+    .hairline-btn.active {
+      background: #F5F5F5;
+      color: #070707;
+      border-color: #F5F5F5;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 2px;
+      background: #222222;
+      border-radius: 9999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #F5F5F5;
+      border: 2px solid #070707;
+      margin-top: -7px;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+    input[type="range"]::-moz-range-track {
+      height: 2px;
+      background: #222222;
+      border-radius: 9999px;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #F5F5F5;
+      border: 2px solid #070707;
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-cellOn selection:bg-cellOn selection:text-obsidian">
+  <header class="fixed top-0 left-0 right-0 z-50 border-b border-hairline/80 bg-obsidian/80 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <span class="reveal-mask">
+          <span class="nav-reveal inline-flex items-center gap-2.5 text-sm font-medium tracking-tight">
+            <span id="statusDot" class="w-1.5 h-1.5 rounded-full bg-cellOn inline-block"></span>
+            Finite Grids
+          </span>
+        </span>
+      </div>
+      <div class="flex items-center gap-6 text-xs font-mono text-muted">
+        <span class="reveal-mask hidden sm:block">
+          <span class="nav-reveal inline-block">8 × 8 BINARY SPACE</span>
+        </span>
+        <span class="reveal-mask">
+          <span class="nav-reveal inline-block text-cellOn/90">2⁶⁴ STATES</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="hero" class="min-h-screen pt-24 pb-16 px-5 sm:px-8 flex flex-col justify-between max-w-6xl mx-auto">
+      <div class="text-center max-w-2xl mx-auto mt-2 sm:mt-4">
+        <p class="reveal-mask mb-3">
+          <span class="hero-line inline-block text-[11px] sm:text-xs font-mono uppercase tracking-[0.22em] text-muted">
+            Every Possible 64-Bit Image
+          </span>
+        </p>
+        <h1 class="text-4xl sm:text-6xl font-medium tracking-[-0.04em] leading-[1.04]">
+          <span class="reveal-mask"><span class="hero-line block">Eight by Eight.</span></span>
+          <span class="reveal-mask"><span class="hero-line block text-muted">Eighteen Quintillion.</span></span>
+        </h1>
+      </div>
+
+      <div class="my-8 sm:my-10 flex flex-col items-center w-full">
+        <div id="heroGrid" class="grid-board w-full max-w-[340px] sm:max-w-[400px] shadow-2xl" role="grid" aria-label="Interactive 8 by 8 binary grid"></div>
+
+        <div class="hero-fade mt-7 w-full max-w-2xl border border-hairline rounded-2xl bg-surface/70 px-4 py-4 sm:px-6 sm:py-5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 text-center sm:text-left">
+            <div class="sm:col-span-2">
+              <div class="text-[10px] font-mono uppercase tracking-[0.18em] text-muted mb-1">Current State Index</div>
+              <div id="stateIndex" class="font-mono text-base sm:text-lg font-medium tracking-tight tabular-nums text-cellOn break-all">0</div>
+            </div>
+            <div class="flex sm:flex-col justify-between sm:justify-start items-center sm:items-end gap-2">
+              <div class="text-left sm:text-right">
+                <div class="text-[10px] font-mono uppercase tracking-[0.18em] text-muted mb-1">Hexadecimal</div>
+                <div id="stateHex" class="font-mono text-xs sm:text-sm tabular-nums text-cellOn/90">0x0000000000000000</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[10px] font-mono uppercase tracking-[0.18em] text-muted mb-1">Completion</div>
+                <div id="statePct" class="font-mono text-xs tabular-nums text-muted">0.000000000000000%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-fade mt-5 flex flex-wrap items-center justify-center gap-2 max-w-2xl">
+          <button id="btnPlayPause" class="magnetic-btn hairline-btn active px-4 py-2 text-xs font-mono tracking-wide min-w-[84px]">Pause</button>
+          <button id="btnStepBack" class="magnetic-btn hairline-btn px-3.5 py-2 text-xs font-mono" aria-label="Step Back">−1</button>
+          <button id="btnStepFwd" class="magnetic-btn hairline-btn px-3.5 py-2 text-xs font-mono" aria-label="Step Forward">+1</button>
+
+          <div class="flex items-center border border-hairline rounded-full p-0.5 bg-surface">
+            <button data-speed="1" class="speed-btn px-2.5 py-1.5 text-[11px] font-mono rounded-full text-muted hover:text-cellOn transition-colors">1/s</button>
+            <button data-speed="10" class="speed-btn px-2.5 py-1.5 text-[11px] font-mono rounded-full bg-cellOn text-obsidian transition-colors">10/s</button>
+            <button data-speed="60" class="speed-btn px-2.5 py-1.5 text-[11px] font-mono rounded-full text-muted hover:text-cellOn transition-colors">60/s</button>
+            <button data-speed="turbo" class="speed-btn px-2.5 py-1.5 text-[11px] font-mono rounded-full text-muted hover:text-cellOn transition-colors">Turbo</button>
+          </div>
+
+          <button id="btnRandom" class="magnetic-btn hairline-btn px-3.5 py-2 text-xs font-mono">Randomize</button>
+          <button id="btnInvert" class="magnetic-btn hairline-btn px-3.5 py-2 text-xs font-mono">Invert</button>
+          <button id="btnReset" class="magnetic-btn hairline-btn px-3.5 py-2 text-xs font-mono text-muted hover:text-cellOn">Reset</button>
+        </div>
+
+        <p class="hero-fade mt-4 text-[11px] font-mono text-muted/80 text-center">
+          Click any cell to toggle its bit directly.
+        </p>
+      </div>
+
+      <div class="hero-fade flex flex-col items-center justify-center pt-2">
+        <div id="scrollCue" class="flex flex-col items-center gap-2 text-muted">
+          <span class="text-[10px] font-mono uppercase tracking-[0.22em]">Scroll to Explore</span>
+          <div class="w-px h-7 bg-gradient-to-b from-muted to-transparent"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="scaleSection" class="border-t border-hairline py-24 sm:py-36 px-5 sm:px-8">
+      <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+        <div class="lg:col-span-7 space-y-8">
+          <div class="scale-reveal">
+            <span class="text-[11px] font-mono uppercase tracking-[0.22em] text-muted">01 / The Scale of 64 Bits</span>
+            <h2 class="mt-3 text-3xl sm:text-5xl font-medium tracking-[-0.03em] leading-[1.08]">
+              Finite in theory.<br><span class="text-muted">Inexhaustible in practice.</span>
+            </h2>
+          </div>
+
+          <div class="scale-reveal border border-hairline rounded-2xl p-6 sm:p-8 bg-surface/60">
+            <div class="text-[11px] font-mono uppercase tracking-[0.18em] text-muted mb-2">Total Unique Permutations (2⁶⁴)</div>
+            <div class="font-mono text-2xl sm:text-4xl font-medium tracking-tight tabular-nums text-cellOn break-all">
+              18,446,744,073,709,551,616
+            </div>
+            <p class="mt-4 text-sm sm:text-base text-muted leading-relaxed">
+              Each of the 64 cells holds a single binary choice: black or white. Adding just one cell doubles the entire universe of possibilities. Across sixty-four squares, every monochrome 8×8 glyph, icon, face, and noise pattern that can ever exist already has a fixed address.
+            </p>
+          </div>
+
+          <div class="scale-reveal grid grid-cols-2 gap-4">
+            <div class="border border-hairline rounded-xl p-4 bg-surface/40">
+              <div class="text-[10px] font-mono uppercase tracking-[0.18em] text-muted">Scroll Pattern</div>
+              <div id="scrubLabel" class="mt-1.5 font-mono text-sm text-cellOn">Void</div>
+            </div>
+            <div class="border border-hairline rounded-xl p-4 bg-surface/40">
+              <div class="text-[10px] font-mono uppercase tracking-[0.18em] text-muted">Address</div>
+              <div id="scrubHex" class="mt-1.5 font-mono text-xs sm:text-sm tabular-nums text-muted">0x0000000000000000</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 flex flex-col items-center">
+          <div id="scrubGrid" class="grid-board w-full max-w-[320px] sm:max-w-[360px]"></div>
+          <div class="mt-4 text-[11px] font-mono text-muted uppercase tracking-[0.18em]">
+            Scrubbed by Scroll Position
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="timeSection" class="border-t border-hairline py-24 sm:py-36 px-5 sm:px-8">
+      <div class="max-w-6xl mx-auto">
+        <div class="max-w-2xl mb-14 sm:mb-16">
+          <span class="text-[11px] font-mono uppercase tracking-[0.22em] text-muted">02 / Time &amp; Permanence</span>
+          <h2 class="mt-3 text-3xl sm:text-5xl font-medium tracking-[-0.03em] leading-[1.08]">
+            Outliving the cosmos,<br><span class="text-muted">one frame at a time.</span>
+          </h2>
+          <p class="mt-4 text-sm sm:text-base text-muted leading-relaxed">
+            The observable universe is approximately 13.8 billion years old. Watching every state of this tiny 8×8 grid requires timescales that dwarf cosmic history.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-12">
+          <div class="time-card border border-hairline rounded-2xl p-6 sm:p-7 bg-surface/50 flex flex-col justify-between">
+            <div>
+              <div class="text-xs font-mono text-muted">1 state / second</div>
+              <div class="mt-4 font-mono text-2xl sm:text-3xl font-medium tracking-tight tabular-nums">584.9 Billion</div>
+              <div class="text-xs font-mono text-muted mt-1">years to complete</div>
+            </div>
+            <div class="mt-8 pt-4 border-t border-hairline flex items-center justify-between text-xs font-mono">
+              <span class="text-muted">vs. Universe Age</span>
+              <span class="text-cellOn">42.4×</span>
+            </div>
+          </div>
+
+          <div class="time-card border border-hairline rounded-2xl p-6 sm:p-7 bg-surface/50 flex flex-col justify-between">
+            <div>
+              <div class="text-xs font-mono text-muted">60 states / second</div>
+              <div class="mt-4 font-mono text-2xl sm:text-3xl font-medium tracking-tight tabular-nums">9.75 Billion</div>
+              <div class="text-xs font-mono text-muted mt-1">years to complete</div>
+            </div>
+            <div class="mt-8 pt-4 border-t border-hairline flex items-center justify-between text-xs font-mono">
+              <span class="text-muted">vs. Universe Age</span>
+              <span class="text-cellOn">0.71×</span>
+            </div>
+          </div>
+
+          <div class="time-card border border-hairline rounded-2xl p-6 sm:p-7 bg-surface/50 flex flex-col justify-between">
+            <div>
+              <div class="text-xs font-mono text-muted">1,000,000 states / second</div>
+              <div class="mt-4 font-mono text-2xl sm:text-3xl font-medium tracking-tight tabular-nums">584,942</div>
+              <div class="text-xs font-mono text-muted mt-1">years to complete</div>
+            </div>
+            <div class="mt-8 pt-4 border-t border-hairline flex items-center justify-between text-xs font-mono">
+              <span class="text-muted">vs. Human History</span>
+              <span class="text-cellOn">~58×</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="time-card border border-hairline rounded-2xl p-6 sm:p-8 bg-surface/70">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
+            <div class="flex-1">
+              <label for="speedSlider" class="block text-[11px] font-mono uppercase tracking-[0.18em] text-muted mb-2">
+                Interactive Rate Calculator
+              </label>
+              <div class="font-mono text-lg sm:text-xl text-cellOn tabular-nums mb-5">
+                <span id="sliderRateDisplay">60</span> <span class="text-muted text-sm">states / second</span>
+              </div>
+              <input id="speedSlider" type="range" min="0" max="9" step="0.01" value="1.778" class="w-full">
+              <div class="flex justify-between text-[10px] font-mono text-muted mt-2">
+                <span>1/s</span>
+                <span>1K/s</span>
+                <span>1M/s</span>
+                <span>1B/s</span>
+              </div>
+            </div>
+            <div class="sm:text-right sm:min-w-[260px] pt-4 sm:pt-0 border-t sm:border-t-0 border-hairline">
+              <div class="text-[11px] font-mono uppercase tracking-[0.18em] text-muted mb-1">Estimated Duration</div>
+              <div id="sliderYearsDisplay" class="font-mono text-2xl sm:text-4xl font-medium tracking-tight tabular-nums text-cellOn">9.75B yrs</div>
+              <div id="sliderCosmosDisplay" class="font-mono text-xs text-muted mt-1 tabular-nums">0.71× age of the universe</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="patternsSection" class="border-t border-hairline py-24 sm:py-36 px-5 sm:px-8">
+      <div class="max-w-6xl mx-auto">
+        <div class="max-w-2xl mb-14">
+          <span class="text-[11px] font-mono uppercase tracking-[0.22em] text-muted">03 / Every Pattern Exists</span>
+          <h2 class="mt-3 text-3xl sm:text-5xl font-medium tracking-[-0.03em] leading-[1.08]">
+            Order hidden inside<br><span class="text-muted">pure enumeration.</span>
+          </h2>
+          <p class="mt-4 text-sm sm:text-base text-muted leading-relaxed">
+            Select or hover any archetype below to jump directly to its exact coordinate inside the 64-bit space.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center">
+          <div class="lg:col-span-5 flex flex-col items-center">
+            <div id="patternGrid" class="grid-board w-full max-w-[300px] sm:max-w-[340px]"></div>
+          </div>
+
+          <div class="lg:col-span-7 space-y-6">
+            <div id="patternPills" class="flex flex-wrap gap-2.5"></div>
+
+            <div class="border border-hairline rounded-2xl p-6 bg-surface/60 space-y-4">
+              <div class="flex items-center justify-between">
+                <span id="patternName" class="text-lg font-medium tracking-tight">Empty</span>
+                <span id="patternHex" class="font-mono text-xs text-muted tabular-nums">0x0000000000000000</span>
+              </div>
+              <div class="pt-3 border-t border-hairline">
+                <div class="text-[10px] font-mono uppercase tracking-[0.18em] text-muted mb-1">Exact BigInt Index</div>
+                <div id="patternIndex" class="font-mono text-base sm:text-xl tabular-nums text-cellOn break-all">0</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-hairline py-12 px-5 sm:px-8">
+    <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
+      <div class="text-xs font-mono text-muted">
+        Finite Grids — 64 bits, 18.4 quintillion states.
+      </div>
+      <button id="btnScrollTop" class="magnetic-btn hairline-btn px-4 py-2 text-xs font-mono flex items-center gap-2">
+        <span>Back to Top</span>
+        <span aria-hidden="true">↑</span>
+      </button>
+    </div>
+  </footer>
+
+  <script>
+    gsap.registerPlugin(ScrollTrigger);
+
+    const MAX_STATE = (1n << 64n) - 1n;
+    const TOTAL_STATES_NUM = 18446744073709551616;
+    const SECONDS_PER_YEAR = 31557600;
+    const UNIVERSE_AGE_YEARS = 13.8e9;
+
+    let currentState = 0n;
+    let isPlaying = true;
+    let currentSpeed = 10;
+    let lastTickTime = 0;
+    let accumulator = 0;
+
+    const heroGridEl = document.getElementById('heroGrid');
+    const scrubGridEl = document.getElementById('scrubGrid');
+    const patternGridEl = document.getElementById('patternGrid');
+
+    const stateIndexEl = document.getElementById('stateIndex');
+    const stateHexEl = document.getElementById('stateHex');
+    const statePctEl = document.getElementById('statePct');
+
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const btnStepBack = document.getElementById('btnStepBack');
+    const btnStepFwd = document.getElementById('btnStepFwd');
+    const btnRandom = document.getElementById('btnRandom');
+    const btnInvert = document.getElementById('btnInvert');
+    const btnReset = document.getElementById('btnReset');
+    const speedBtns = document.querySelectorAll('.speed-btn');
+
+    function buildGrid(container, interactive = false) {
+      const cells = [];
+      for (let i = 0; i < 64; i++) {
+        const cell = document.createElement('div');
+        cell.className = interactive ? 'grid-cell hero-cell' : 'grid-cell';
+        cell.dataset.bit = String(63 - i);
+        container.appendChild(cell);
+        cells.push(cell);
+      }
+      return cells;
+    }
+
+    const heroCells = buildGrid(heroGridEl, true);
+    const scrubCells = buildGrid(scrubGridEl, false);
+    const patternCells = buildGrid(patternGridEl, false);
+
+    function formatBigInt(n) {
+      return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+
+    function formatHex(n) {
+      return '0x' + n.toString(16).toUpperCase().padStart(16, '0');
+    }
+
+    function formatPercentage(n) {
+      const pct = (Number(n) / TOTAL_STATES_NUM) * 100;
+      return pct.toFixed(15) + '%';
+    }
+
+    function renderGrid(cells, state, animateFlip = false) {
+      for (let i = 0; i < 64; i++) {
+        const bitIndex = BigInt(63 - i);
+        const isOn = ((state >> bitIndex) & 1n) === 1n;
+        const cell = cells[i];
+        const wasOn = cell.classList.contains('is-on');
+        if (isOn !== wasOn) {
+          cell.classList.toggle('is-on', isOn);
+          if (animateFlip) {
+            gsap.fromTo(
+              cell,
+              { scale: isOn ? 0.84 : 0.92 },
+              { scale: 1, duration: 0.24, ease: 'power3.out', overwrite: 'auto' }
+            );
+          }
+        }
+      }
+    }
+
+    function updateTelemetry() {
+      stateIndexEl.textContent = formatBigInt(currentState);
+      stateHexEl.textContent = formatHex(currentState);
+      statePctEl.textContent = formatPercentage(currentState);
+    }
+
+    function setHeroState(nextState, animateFlip = true) {
+      currentState = nextState & MAX_STATE;
+      renderGrid(heroCells, currentState, animateFlip);
+      updateTelemetry();
+    }
+
+    function randomBigInt64() {
+      const arr = new Uint32Array(2);
+      crypto.getRandomValues(arr);
+      return (BigInt(arr[0]) << 32n) | BigInt(arr[1]);
+    }
+
+    heroCells.forEach((cell, index) => {
+      cell.addEventListener('pointerenter', () => {
+        gsap.to(cell, { scale: 1.14, duration: 0.2, ease: 'power2.out', overwrite: 'auto' });
+      });
+      cell.addEventListener('pointerleave', () => {
+        gsap.to(cell, { scale: 1, duration: 0.25, ease: 'power2.out', overwrite: 'auto' });
+      });
+      cell.addEventListener('click', () => {
+        const bit = BigInt(63 - index);
+        currentState = currentState ^ (1n << bit);
+        const isOn = ((currentState >> bit) & 1n) === 1n;
+        cell.classList.toggle('is-on', isOn);
+        gsap.fromTo(
+          cell,
+          { scale: 0.72 },
+          { scale: 1, duration: 0.35, ease: 'back.out(2.2)', overwrite: 'auto' }
+        );
+        updateTelemetry();
+      });
+    });
+
+    btnPlayPause.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      btnPlayPause.textContent = isPlaying ? 'Pause' : 'Play';
+      btnPlayPause.classList.toggle('active', isPlaying);
+    });
+
+    btnStepBack.addEventListener('click', () => {
+      setHeroState(currentState === 0n ? MAX_STATE : currentState - 1n, true);
+    });
+
+    btnStepFwd.addEventListener('click', () => {
+      setHeroState(currentState === MAX_STATE ? 0n : currentState + 1n, true);
+    });
+
+    btnRandom.addEventListener('click', () => {
+      const next = randomBigInt64();
+      currentState = next;
+      renderGrid(heroCells, currentState, false);
+      updateTelemetry();
+      gsap.fromTo(
+        heroCells,
+        { scale: 0.72, opacity: 0.6 },
+        {
+          scale: 1,
+          opacity: 1,
+          duration: 0.45,
+          ease: 'power3.out',
+          stagger: { grid: [8, 8], from: 'center', amount: 0.28 },
+          overwrite: 'auto'
+        }
+      );
+    });
+
+    btnInvert.addEventListener('click', () => {
+      currentState = (~currentState) & MAX_STATE;
+      renderGrid(heroCells, currentState, false);
+      updateTelemetry();
+      gsap.fromTo(
+        heroCells,
+        { scale: 0.85 },
+        {
+          scale: 1,
+          duration: 0.35,
+          ease: 'power3.out',
+          stagger: { grid: [8, 8], from: 'edges', amount: 0.2 },
+          overwrite: 'auto'
+        }
+      );
+    });
+
+    btnReset.addEventListener('click', () => {
+      setHeroState(0n, true);
+    });
+
+    speedBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        speedBtns.forEach((b) => {
+          b.classList.remove('bg-cellOn', 'text-obsidian');
+          b.classList.add('text-muted');
+        });
+        btn.classList.add('bg-cellOn', 'text-obsidian');
+        btn.classList.remove('text-muted');
+        const val = btn.dataset.speed;
+        currentSpeed = val === 'turbo' ? 'turbo' : Number(val);
+      });
+    });
+
+    function tick(now) {
+      if (!lastTickTime) lastTickTime = now;
+      const dt = (now - lastTickTime) / 1000;
+      lastTickTime = now;
+
+      if (isPlaying) {
+        if (currentSpeed === 'turbo') {
+          const jump = BigInt(Math.floor(Math.random() * 997) + 137);
+          setHeroState(currentState + jump, false);
+        } else {
+          accumulator += dt * currentSpeed;
+          const steps = Math.floor(accumulator);
+          if (steps > 0) {
+            accumulator -= steps;
+            setHeroState(currentState + BigInt(steps), currentSpeed <= 10);
+          }
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    document.querySelectorAll('.magnetic-btn').forEach((btn) => {
+      btn.addEventListener('pointermove', (e) => {
+        const rect = btn.getBoundingClientRect();
+        const x = (e.clientX - rect.left - rect.width / 2) * 0.22;
+        const y = (e.clientY - rect.top - rect.height / 2) * 0.22;
+        gsap.to(btn, { x, y, duration: 0.25, ease: 'power2.out', overwrite: 'auto' });
+      });
+      btn.addEventListener('pointerleave', () => {
+        gsap.to(btn, { x: 0, y: 0, duration: 0.4, ease: 'elastic.out(1, 0.5)', overwrite: 'auto' });
+      });
+    });
+
+    const scrubPatterns = [
+      { label: 'Void', state: 0x0000000000000000n },
+      { label: 'Single Bit', state: 0x0000000000000001n },
+      { label: 'Binary Byte', state: 0x00000000000000FFn },
+      { label: 'Center Seed', state: 0x0000001818000000n },
+      { label: 'Inner Core', state: 0x00003C3C3C3C0000n },
+      { label: 'Crosshair', state: 0x181818FFFF181818n },
+      { label: 'Diagonal', state: 0x8040201008040201n },
+      { label: 'Double Diagonal', state: 0x8142241818244281n },
+      { label: 'Border Frame', state: 0xFF818181818181FFn },
+      { label: 'Checkerboard', state: 0xAA55AA55AA55AA55n },
+      { label: 'Plenum', state: 0xFFFFFFFFFFFFFFFFn }
+    ];
+
+    const scrubLabelEl = document.getElementById('scrubLabel');
+    const scrubHexEl = document.getElementById('scrubHex');
+    let lastScrubIdx = -1;
+
+    ScrollTrigger.create({
+      trigger: '#scaleSection',
+      start: 'top 75%',
+      end: 'bottom 35%',
+      scrub: 1,
+      onUpdate: (self) => {
+        const idx = Math.min(
+          scrubPatterns.length - 1,
+          Math.floor(self.progress * scrubPatterns.length)
+        );
+        if (idx !== lastScrubIdx) {
+          lastScrubIdx = idx;
+          const item = scrubPatterns[idx];
+          renderGrid(scrubCells, item.state, true);
+          scrubLabelEl.textContent = item.label;
+          scrubHexEl.textContent = formatHex(item.state);
+        }
+      }
+    });
+
+    gsap.from('.scale-reveal', {
+      y: 28,
+      opacity: 0,
+      duration: 0.8,
+      stagger: 0.12,
+      ease: 'power3.out',
+      scrollTrigger: {
+        trigger: '#scaleSection',
+        start: 'top 78%',
+        once: true
+      }
+    });
+
+    gsap.from('.time-card', {
+      y: 32,
+      opacity: 0,
+      duration: 0.75,
+      stagger: 0.12,
+      ease: 'power3.out',
+      scrollTrigger: {
+        trigger: '#timeSection',
+        start: 'top 76%',
+        once: true
+      }
+    });
+
+    const speedSlider = document.getElementById('speedSlider');
+    const sliderRateDisplay = document.getElementById('sliderRateDisplay');
+    const sliderYearsDisplay = document.getElementById('sliderYearsDisplay');
+    const sliderCosmosDisplay = document.getElementById('sliderCosmosDisplay');
+
+    const tweenState = { years: TOTAL_STATES_NUM / (60 * SECONDS_PER_YEAR) };
+
+    function formatYears(y) {
+      if (y >= 1e9) return (y / 1e9).toFixed(2) + 'B yrs';
+      if (y >= 1e6) return (y / 1e6).toFixed(2) + 'M yrs';
+      if (y >= 1e3) return Math.round(y).toLocaleString() + ' yrs';
+      return y.toFixed(1) + ' yrs';
+    }
+
+    function updateSliderCalc() {
+      const exp = parseFloat(speedSlider.value);
+      const rate = Math.round(Math.pow(10, exp));
+      sliderRateDisplay.textContent = rate.toLocaleString();
+      const targetYears = TOTAL_STATES_NUM / (rate * SECONDS_PER_YEAR);
+      gsap.to(tweenState, {
+        years: targetYears,
+        duration: 0.45,
+        ease: 'power2.out',
+        overwrite: 'auto',
+        onUpdate: () => {
+          sliderYearsDisplay.textContent = formatYears(tweenState.years);
+          const ratio = tweenState.years / UNIVERSE_AGE_YEARS;
+          if (ratio >= 0.01) {
+            sliderCosmosDisplay.textContent = ratio.toFixed(2) + '× age of the universe';
+          } else {
+            sliderCosmosDisplay.textContent = (ratio * 100).toFixed(4) + '% of cosmic age';
+          }
+        }
+      });
+    }
+
+    speedSlider.addEventListener('input', updateSliderCalc);
+
+    const notablePatterns = [
+      { name: 'Empty', state: 0x0000000000000000n },
+      { name: 'Full', state: 0xFFFFFFFFFFFFFFFFn },
+      { name: 'Checkerboard', state: 0xAA55AA55AA55AA55n },
+      { name: 'Diagonal', state: 0x8040201008040201n },
+      { name: 'Frame', state: 0xFF818181818181FFn },
+      { name: 'Cross', state: 0x181818FFFF181818n },
+      { name: 'Center', state: 0x0000001818000000n }
+    ];
+
+    const patternPillsEl = document.getElementById('patternPills');
+    const patternNameEl = document.getElementById('patternName');
+    const patternHexEl = document.getElementById('patternHex');
+    const patternIndexEl = document.getElementById('patternIndex');
+
+    function selectPattern(item, activeBtn) {
+      document.querySelectorAll('.pattern-pill').forEach((p) => p.classList.remove('active'));
+      activeBtn.classList.add('active');
+      renderGrid(patternCells, item.state, true);
+      patternNameEl.textContent = item.name;
+      patternHexEl.textContent = formatHex(item.state);
+      patternIndexEl.textContent = formatBigInt(item.state);
+    }
+
+    notablePatterns.forEach((item, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'pattern-pill hairline-btn px-4 py-2 text-xs font-mono' + (idx === 0 ? ' active' : '');
+      btn.textContent = item.name;
+      btn.addEventListener('click', () => selectPattern(item, btn));
+      btn.addEventListener('pointerenter', () => selectPattern(item, btn));
+      patternPillsEl.appendChild(btn);
+    });
+
+    renderGrid(patternCells, notablePatterns[0].state, false);
+
+    document.getElementById('btnScrollTop').addEventListener('click', () => {
+      const scrollObj = { y: window.scrollY };
+      gsap.to(scrollObj, {
+        y: 0,
+        duration: 1.05,
+        ease: 'power4.inOut',
+        onUpdate: () => window.scrollTo(0, scrollObj.y)
+      });
+    });
+
+    window.addEventListener('load', () => {
+      updateTelemetry();
+      renderGrid(scrubCells, scrubPatterns[0].state, false);
+
+      const intro = gsap.timeline({ defaults: { ease: 'power4.out' } });
+      intro
+        .from('.nav-reveal', { yPercent: 110, duration: 0.8, stagger: 0.08 })
+        .from('.hero-line', { yPercent: 115, duration: 0.95, stagger: 0.1 }, '-=0.55')
+        .from(
+          heroCells,
+          {
+            scale: 0.4,
+            opacity: 0,
+            duration: 0.65,
+            ease: 'power3.out',
+            stagger: { grid: [8, 8], from: 'center', amount: 0.65 }
+          },
+          '-=0.6'
+        )
+        .from('.hero-fade', { y: 18, opacity: 0, duration: 0.7, stagger: 0.1 }, '-=0.35');
+
+      gsap.to('#scrollCue', {
+        y: 7,
+        opacity: 0.45,
+        duration: 1.8,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut'
+      });
+
+      gsap.to('#statusDot', {
+        opacity: 0.25,
+        scale: 0.8,
+        duration: 1.4,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut'
+      });
+
+      requestAnimationFrame(tick);
+    });
+  </script>
+</body>
+</html>
